@@ -49,6 +49,31 @@ def test_point_adjustment_inflates_random_scores_on_long_windows():
     assert r_pa == 1.0
 
 
+@pytest.mark.parametrize("adjust", [False, True])
+def test_best_f1_matches_an_exhaustive_threshold_sweep(adjust):
+    rng = np.random.default_rng(1)
+    n = 600
+    label = to_mask([(40, 79), (200, 204), (300, 389)], n)
+    scores = np.round(rng.random(n), 2)  # many tied values: a threshold must never split a tie
+    scores[label] = np.minimum(scores[label] + 0.15, 1.0)
+    brute = 0.0
+    for t in np.unique(scores):  # definition: flag scores >= t, then point-adjust the binary predictions
+        pred = scores >= t
+        brute = max(brute, prf(*pointwise_counts(point_adjust(pred, label) if adjust else pred, label), beta=1.0)[2])
+    f, p, r, thr = best_f1(scores, label, adjust=adjust)
+    assert f == pytest.approx(brute)
+    pred = scores >= thr  # the returned threshold reproduces the returned precision and recall
+    assert prf(*pointwise_counts(point_adjust(pred, label) if adjust else pred, label), beta=1.0) == pytest.approx((p, r, f))
+
+
+def test_best_f1_on_tied_scores_can_only_flag_everything():
+    label = to_mask([(10, 29)], 100)
+    for adjust in (False, True):
+        f, p, r, _ = best_f1(np.full(100, 0.5), label, adjust=adjust)
+        assert (p, r) == pytest.approx((0.2, 1.0))
+        assert f == pytest.approx(2 * 0.2 / 1.2)  # the F1 of flagging every point
+
+
 def test_point_adjust_on_binary_predictions():
     label = to_mask([(10, 19)], 30)
     pred = np.zeros(30, dtype=bool)
