@@ -1,6 +1,27 @@
-# Spacecraft Telemetry Anomaly Detection (NASA SMAP & MSL)
+<!-- header:start -->
+<div align="center">
+
+<img src=".github/assets/banner.png" alt="How you score a detector changes who wins Rebuilds NASA JPL's LSTM detector and tests it against simple baselines on 81 SMAP and MSL channels." width="100%">
+
+<br>
 
 [![CI](https://github.com/ChetanYarlagadda/spacecraft-telemetry-anomaly-detection/actions/workflows/ci.yml/badge.svg)](https://github.com/ChetanYarlagadda/spacecraft-telemetry-anomaly-detection/actions/workflows/ci.yml)
+![model: LSTM (PyTorch)](https://img.shields.io/badge/model-LSTM_%28PyTorch%29-1b1b1f?style=flat-square)
+![data: NASA SMAP + MSL](https://img.shields.io/badge/data-NASA_SMAP_%2B_MSL-1b1b1f?style=flat-square)
+![baselines: matrix profile, z-score](https://img.shields.io/badge/baselines-matrix_profile%2C_z--score-1b1b1f?style=flat-square)
+![tracking: MLflow](https://img.shields.io/badge/tracking-MLflow-1b1b1f?style=flat-square)
+[![license: MIT](https://img.shields.io/badge/license-MIT-1b1b1f?style=flat-square)](LICENSE)
+
+**[Key findings](#key-findings)** · **[Results](#results)** · **[Method](#method)** · **[Reproduce](#reproduce)**
+
+</div>
+<!-- header:end -->
+
+## What this is
+
+Spacecraft send back thousands of sensor readings, and operators want an alarm only when something is really wrong. This project rebuilds the detector NASA JPL published for that job and compares it with simple alternatives on 81 labelled channels from the SMAP satellite and the Curiosity rover.
+
+The rebuilt thresholding **reproduces the authors' reference run exactly**. A popular scoring method also rates **random noise at 0.954**, level with real detectors, so results here use a stricter event-level score.
 
 **Does an LSTM forecaster with nonparametric dynamic thresholding find spacecraft telemetry anomalies better than
 simple baselines, and how much does the way detectors are scored change the answer?** This project reimplements the
@@ -316,3 +337,9 @@ tests/             pytest suite (thresholding, metrics, scorers, LSTM, labels, r
 MIT; see [LICENSE](LICENSE). The SMAP/MSL data are Copyright (c) 2018 California Institute of Technology under the
 BSD 3-Clause license and are not redistributed here. Hundman, K., Constantinou, V., Laporte, C., Colwell, I. and
 Soderstrom, T. (2018). Detecting Spacecraft Anomalies Using LSTMs and Nonparametric Dynamic Thresholding. KDD '18.
+
+---
+
+<div align="center">
+<sub>Built by <a href="https://chetansaiyarlagadda.com">Chetan Sai Yarlagadda</a> · <a href="https://github.com/ChetanYarlagadda">more projects</a></sub>
+</div>
