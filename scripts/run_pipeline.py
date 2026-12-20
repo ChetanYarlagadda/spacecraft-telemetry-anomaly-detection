@@ -25,6 +25,7 @@ import sys  # noqa: E402
 import time  # noqa: E402
 from dataclasses import asdict, replace  # noqa: E402
 from datetime import datetime, timezone  # noqa: E402
+from importlib.metadata import version  # noqa: E402
 from pathlib import Path  # noqa: E402
 from typing import Callable  # noqa: E402
 
@@ -35,7 +36,6 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import requests  # noqa: E402
 import sklearn  # noqa: E402
-import stumpy  # noqa: E402
 import torch  # noqa: E402
 
 from telad import baselines  # noqa: E402
@@ -48,7 +48,7 @@ from telad.evaluation import (  # noqa: E402
     recall_by_class, summarise,
 )
 from telad.figures import make_all  # noqa: E402
-from telad.lstm import LSTMConfig, fit_predict_cached, n_params  # noqa: E402
+from telad.lstm import LSTMConfig, fit_predict_cached, kept_epoch, n_params  # noqa: E402
 from telad.metrics import event_counts, prf  # noqa: E402
 from telad.thresholding import NDTConfig, detect, smooth, target_matrix  # noqa: E402
 from telad.tracking import init_mlflow, log_result  # noqa: E402
@@ -197,12 +197,14 @@ def compute_scores(scored: list[Scored], root: Path, lstm_cfg: LSTMConfig, timer
         for m, v in full.items():
             scores[m][c.chan_id] = v[a:b]
         norm = lambda e: float(np.mean(e) / np.ptp(y)) if np.ptp(y) > 0 else float("nan")  # noqa: E731
+        val_mse = [h["val_mse"] for h in info["history"]]
+        kept = kept_epoch(val_mse, lstm_cfg.min_delta)
         info_rows.append({
             "chan_id": c.chan_id, "spacecraft": c.spacecraft, "train_len": len(c.train), "test_len": len(c.test),
             "n_inputs": c.test.shape[1], "labelled_windows": len(c.anomalies), "labelled_share": float(c.labels.mean()),
             "train_value_constant": bool(np.ptp(c.train[:, 0]) == 0),
-            "lstm_epochs": info["epochs"], "lstm_best_val_mse": info["best_val_mse"], "lstm_train_s": info["train_seconds"],
-            "lstm_predict_s": info["predict_seconds"],
+            "lstm_epochs": info["epochs"], "lstm_kept_epoch": kept, "lstm_kept_val_mse": val_mse[kept - 1],
+            "lstm_train_s": info["train_seconds"], "lstm_predict_s": info["predict_seconds"],
             "lstm_normalized_error": norm(scores["LSTM (this project)"][c.chan_id]),
             "ref_lstm_normalized_error": norm(scores["LSTM (2018 reference run)"][c.chan_id]),
         })
@@ -368,7 +370,7 @@ def main(quick: bool) -> None:
         "gpu_stages": sorted(timer.gpu),
         "total_s": round(time.perf_counter() - t_start, 1),
         "versions": {"python": platform.python_version(), "torch": torch.__version__, "numpy": np.__version__, "pandas": pd.__version__,
-                     "scikit-learn": sklearn.__version__, "stumpy": stumpy.__version__},
+                     "scikit-learn": sklearn.__version__, "stumpy": version("stumpy")},
         "device": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
     }
     (results / "run_metadata.json").write_text(json.dumps(meta, indent=2))

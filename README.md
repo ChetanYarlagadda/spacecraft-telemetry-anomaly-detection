@@ -201,10 +201,13 @@ random scores last, where they belong.
 ![Prediction error of the small LSTM vs the 2018 LSTM](reports/figures/06_prediction_error.png)
 
 The small LSTM's mean absolute error, relative to each series' range, is higher than the 2018 model's on 49 of 81
-channels (median 0.073 vs 0.048; [`channels.csv`](reports/results/channels.csv)). Part of the gap is early stopping:
-on 29 channels the chronologically last 20% of training data, used for validation, is nearly constant (validation
-MSE below 0.001), and on 24 channels training stopped after 5-6 epochs. Despite the higher error, its detections
-reach F0.5 0.78-0.79, because the thresholding only needs errors to jump during anomalies.
+channels (median 0.073 vs 0.048; [`channels.csv`](reports/results/channels.csv)). Early stopping probably
+explains part of the gap: on 29 channels the chronologically last 20% of training data, used for validation, is
+nearly constant (validation MSE of the kept model below 0.001), and on 24 channels training stopped after 5-6 epochs. An epoch only counts as an improvement when it lowers the validation MSE by more than 3e-4, so on the 23
+channels where the kept model is already below 3e-4, training had to end three epochs later even if the loss was
+still falling: on D-9 it went from 2.0e-4 at the kept epoch 3 to 5.2e-6 at epoch 6, which was discarded. A relative
+tolerance would avoid this; it was not tested. Despite the higher error, the small LSTM's detections reach F0.5
+0.78-0.79, because the thresholding only needs errors to jump during anomalies.
 
 ## Data
 
@@ -239,10 +242,10 @@ before timestep 290.
 | Random scores | uniform noise | nothing |
 
 The LSTM is one PyTorch model per channel: 2 layers of 32 units, dropout 0.2, a linear head predicting the next 10
-values (MSE loss, Adam, learning rate 1e-3, batch 64), early stopping with patience 3 on the chronologically last 20%
-of training windows, at most 20 epochs: 16,330 parameters for SMAP channels (25 inputs) and 20,170 for MSL (55
-inputs), against about 86,000 and 96,000 for the 2018 model. The baselines' history length (100 steps) was fixed in
-advance to match the LSTM's input.
+values (MSE loss, Adam, learning rate 1e-3, batch 64), early stopping with patience 3 and a minimum improvement of
+3e-4 on the chronologically last 20% of training windows, at most 20 epochs: 16,330 parameters for SMAP channels (25
+inputs) and 20,170 for MSL (55 inputs), against about 86,000 and 96,000 for the 2018 model. The baselines' history
+length (100 steps) was fixed in advance to match the LSTM's input.
 
 **Nonparametric dynamic thresholding.** Errors are smoothed with an exponentially weighted moving average (span 105).
 In windows of 2,100 values that advance 70 at a time, the threshold ε = μ + zσ uses the z in {2.5, 3, …, 11.5} that

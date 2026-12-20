@@ -12,6 +12,7 @@ import json
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Sequence
 
 import numpy as np
 import torch
@@ -68,8 +69,27 @@ def _device() -> torch.device:
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
+def kept_epoch(val_mse: Sequence[float], min_delta: float) -> int:
+    """The 1-based epoch whose weights ``train`` keeps, replayed from its validation-MSE history.
+
+    An epoch only replaces the kept one when its MSE is more than ``min_delta`` lower, so this can be earlier than the
+    argmin. Once the kept MSE is below ``min_delta`` no later epoch can replace it, and training stops after
+    ``patience`` more epochs even if the loss is still falling.
+    """
+    best, kept = np.inf, 0
+    for epoch, mse in enumerate(val_mse, start=1):
+        if mse < best - min_delta:
+            best, kept = mse, epoch
+    if kept == 0:
+        raise ValueError("validation MSE was not finite at any epoch, so no epoch was kept")
+    return kept
+
+
 def train(train_arr: np.ndarray, cfg: LSTMConfig, device: torch.device | None = None) -> tuple[Forecaster, dict]:
-    """Fit one forecaster with early stopping on a chronological validation split. Returns (model, history)."""
+    """Fit one forecaster with early stopping on a chronological validation split.
+
+    Returns the model with the weights of ``kept_epoch`` and an info dict with the per-epoch MSE history.
+    """
     device = device or _device()
     torch.manual_seed(cfg.seed)
     rng = np.random.default_rng(cfg.seed)
@@ -106,10 +126,10 @@ def train(train_arr: np.ndarray, cfg: LSTMConfig, device: torch.device | None = 
             wait += 1
             if wait >= cfg.patience:
                 break
-    if best_state is not None:
-        model.load_state_dict(best_state)
-    info = {"epochs": len(hist), "best_val_mse": float(min(h["val_mse"] for h in hist)), "train_windows": int(len(xt)),
-            "train_seconds": time.perf_counter() - t0, "history": hist}
+    if best_state is None:
+        raise ValueError("validation MSE was not finite at any epoch, so there are no weights to keep")
+    model.load_state_dict(best_state)
+    info = {"epochs": len(hist), "train_windows": int(len(xt)), "train_seconds": time.perf_counter() - t0, "history": hist}
     return model, info
 
 

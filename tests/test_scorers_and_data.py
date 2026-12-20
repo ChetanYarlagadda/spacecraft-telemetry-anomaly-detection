@@ -8,7 +8,7 @@ import torch
 from telad import baselines
 from telad.data import Channel, deduplicate, merge_intervals, parse_labels
 from telad.evaluation import excess_over_recent
-from telad.lstm import LSTMConfig, predict, train, windows
+from telad.lstm import LSTMConfig, kept_epoch, predict, train, windows
 
 
 def test_rolling_zscore_peaks_at_a_level_shift():
@@ -62,6 +62,38 @@ def test_lstm_learns_a_sine_wave_on_cpu():
     target = arr[900 + cfg.l_s : 900 + cfg.l_s + len(y_hat), 0]
     assert len(y_hat) == 300 - 20 - 2
     assert np.mean((y_hat - target) ** 2) < 0.05
+
+
+def test_kept_epoch_follows_the_early_stopping_rule():
+    # the last two epochs are lower, but not by more than min_delta: the weights of epoch 3 stay
+    assert kept_epoch([0.3, 0.02, 2e-4, 1e-4, 5e-6], min_delta=3e-4) == 3
+    assert kept_epoch([0.3, 0.1, 0.2, 0.05], min_delta=3e-4) == 4
+    assert kept_epoch([float("nan"), 0.1], min_delta=3e-4) == 2
+    with pytest.raises(ValueError, match="not finite"):
+        kept_epoch([float("nan")] * 3, min_delta=3e-4)
+
+
+def test_train_returns_the_weights_of_the_kept_epoch():
+    t = np.arange(600, dtype=np.float32)
+    arr = np.stack([np.sin(t / 8), np.zeros_like(t)], axis=1).astype(np.float32)
+    cfg = LSTMConfig(l_s=20, n_predictions=2, hidden=16, layers=1, lr=1e-2, batch_size=32, max_epochs=12, min_delta=0.05)
+    model, info = train(arr, cfg, device=torch.device("cpu"))
+    val_mse = [h["val_mse"] for h in info["history"]]
+    kept = kept_epoch(val_mse, cfg.min_delta)
+    assert kept < int(np.argmin(val_mse)) + 1  # the case where the minimum over epochs is not the kept model's MSE
+    x, y = windows(arr, cfg.l_s, cfg.n_predictions)
+    n_val = int(len(x) * cfg.val_frac)
+    with torch.no_grad():
+        mse = float(torch.mean((model(torch.from_numpy(x[-n_val:])) - torch.from_numpy(y[-n_val:])) ** 2))
+    assert mse == pytest.approx(val_mse[kept - 1], rel=1e-4)
+
+
+def test_train_rejects_a_validation_tail_with_missing_values():
+    arr = np.zeros((300, 2), dtype=np.float32)
+    arr[-5:, 0] = np.nan
+    cfg = LSTMConfig(l_s=20, n_predictions=2, hidden=4, layers=1, max_epochs=2)
+    with pytest.raises(ValueError, match="not finite"):
+        train(arr, cfg, device=torch.device("cpu"))
 
 
 def test_labels_parse_and_duplicates_merge():

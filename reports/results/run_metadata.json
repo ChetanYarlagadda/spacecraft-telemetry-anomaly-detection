@@ -1,5 +1,5 @@
 {
-  "created_utc": "2026-10-10T07:27:12+00:00",
+  "created_utc": "2026-12-20T17:09:28+00:00",
   "quick": false,
   "data": {
     "mirror": "appleparan/telemanom",
@@ -49,26 +49,26 @@
   "n_boot": 2000,
   "n_perm": 1000,
   "timings_s": {
-    "reference_reproduction_s": 16.3,
-    "lstm_train_predict_s": 1.7,
-    "baselines_s": 11.3,
-    "thresholding_s": 0.8,
-    "permutation_s": 17.8,
-    "pointwise_s": 3.2,
-    "oracle_s": 4.5
+    "reference_reproduction_s": 13.1,
+    "lstm_train_predict_s": 0.4,
+    "baselines_s": 5.5,
+    "thresholding_s": 1.1,
+    "permutation_s": 8.7,
+    "pointwise_s": 2.2,
+    "oracle_s": 2.7
   },
   "lstm_gpu_s_when_trained": 129.2,
   "gpu_stages": [
     "lstm_train_predict_s"
   ],
-  "total_s": 61.1,
+  "total_s": 49.6,
   "versions": {
     "python": "3.12.10",
     "torch": "2.11.0+cu128",
     "numpy": "2.5.3",
     "pandas": "2.3.3",
     "scikit-learn": "1.9.1",
-    "stumpy": "Please install this project with setup.py"
+    "stumpy": "1.14.1"
   },
   "device": "NVIDIA GeForce RTX 4050 Laptop GPU"
 }
